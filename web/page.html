@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="description" content="Find which Google Photos Takeout ZIP holds a photo and which holds its JSON. Inspect by album, spot repeated paths across series and save an offline plan.">
+<title>Takeout Part Map · Find photos and JSON across ZIPs</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%2317395c'/%3E%3Cpath d='M7 10l7-3 8 3 7-3v19l-7 3-8-3-7 3Z' fill='%23e8f5f4'/%3E%3Cpath d='M14 7l8 3v19l-8-3Z' fill='%23f6a760'/%3E%3C/svg%3E">
+<style>
+/* STYLE */
+</style>
+</head>
+<body>
+<a class="skip" id="skip" href="#work">Skip to results</a>
+<div class="frame">
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 38 38" width="36" height="36" aria-hidden="true">
+      <rect width="38" height="38" rx="10" fill="#17395c"/>
+      <path d="M7 10l8-3 8 3 8-3v21l-8 3-8-3-8 3Z" fill="#eef9f7"/>
+      <path d="M15 7l8 3v21l-8-3Z" fill="#f3aa62"/>
+      <path d="M11 23c4-3 6 1 8-4s4-7 8-4" fill="none" stroke="#17395c" stroke-width="1.6" stroke-dasharray="2.5 1.7"/>
+    </svg>
+    <span>Takeout Part Map</span>
+  </div>
+  <nav>
+   <a id="get" href="https://github.com/weiwwwwww/takeout-part-map/releases/latest/download/takeout-part-map.html">Offline HTML ↓</a>
+   <a href="https://github.com/weiwwwwww/takeout-part-map" id="github">GitHub ↗</a>
+   <button type="button" id="lang" lang="zh-CN">中文</button>
+  </nav>
+</header>
+<main>
+  <div class="hero">
+    <div class="intro">
+      <h1 id="heading">Which ZIP has the JSON?</h1>
+      <p id="intro">Find a photo and its metadata across Google Photos Takeout archives. Choose all the ZIPs from one export, without extracting them.</p>
+    </div>
+    <div id="drop">
+      <button type="button" id="pick"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/><path d="M8 13h8M12 9v8"/></svg><span id="pickText">Choose ZIP files</span></button>
+      <input id="files" type="file" multiple accept=".zip,application/zip" hidden>
+      <p id="drag">Or drop ZIPs here · Nothing is uploaded</p>
+    </div>
+  </div>
+  <div id="progress" hidden role="status">
+    <span id="working"></span><progress id="meter" aria-label="ZIPs"></progress><button id="cancel" type="button">Cancel</button>
+  </div>
+  <p id="notice" role="alert" hidden></p>
+  <div class="overview">
+    <div class="origin"><strong id="badge"></strong><span id="summary"></span></div>
+    <button class="quiet" id="reset" type="button">Reset</button>
+  </div>
+  <details class="inventory" id="inventory">
+    <summary><span id="warning"></span><span id="seeAll"></span></summary>
+    <div id="parts"></div>
+  </details>
+  <div class="tools" id="work" tabindex="-1">
+    <label class="query">
+      <svg viewBox="0 0 22 22" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6.5"/><path d="m14 14 5 5"/></svg>
+      <input type="search" id="find" spellcheck="false" maxlength="250" autocomplete="off" aria-label="Search" placeholder="Search by album or file">
+    </label>
+    <label><span class="sr" id="groupLabel">Series</span>
+      <select id="series"></select>
+    </label>
+    <details class="save" id="save">
+      <summary id="saveLabel">Export list ↓</summary>
+      <div class="menu">
+        <p id="scope"></p>
+        <button id="counts" type="button"></button>
+        <button id="private" type="button"></button>
+        <small id="sensitive"></small>
+      </div>
+    </details>
+  </div>
+  <div class="filters" id="filters" role="group" aria-label="Filter"></div>
+  <div class="planSummary">
+  <div id="totals" class="totals" aria-live="polite" aria-atomic="true"></div>
+  <details class="needed" id="needed">
+    <summary id="keep"></summary>
+    <div id="filesNeeded"></div>
+  </details>
+  </div>
+  <div class="desk">
+    <section aria-labelledby="caseLabel" class="listing">
+      <div class="headrow">
+        <h2 id="caseLabel">File</h2><span id="ml">Media ZIP</span><span id="jl">JSON ZIP</span>
+      </div>
+      <div id="rows"></div>
+      <div id="paging"><button id="previous" type="button">←</button><span id="position"></span><button id="next" type="button">→</button></div>
+    </section>
+    <section class="panel" id="focus" tabindex="-1" aria-label="Selected file"></section>
+  </div>
+  <details class="notes" id="notes">
+    <summary id="method">How names are compared</summary>
+    <div id="methodText"></div>
+  </details>
+  <noscript>The local comparison needs JavaScript. 本机核对需要在浏览器中启用 JavaScript。</noscript>
+</main>
+<footer>
+  <span id="foot"></span>
+  <a id="other" href="https://weiwwwwww.github.io/photo-transfer-check/#content"></a>
+</footer>
+</div>
+<script>
+'use strict';
+(() => {
+/* PROGRAM */
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="description" content="Find which Google Photos Takeout ZIP holds a photo and which holds its JSON. Inspect by album, spot repeated paths across series and save an offline plan.">
+<title>Takeout Part Map · Find photos and JSON across ZIPs</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%2317395c'/%3E%3Cpath d='M7 10l7-3 8 3 7-3v19l-7 3-8-3-7 3Z' fill='%23e8f5f4'/%3E%3Cpath d='M14 7l8 3v19l-8-3Z' fill='%23f6a760'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+:root{
+  --paper:#f5f7fa;--ink:#19344e;--dark:#102f4a;--blue:#2059b0;--dim:#51667a;
+  --line:#d1dce5;--sky:#e3ecfc;--accent:#00665a;--mint:#d9f3e9;
+  --amber:#904319;--sand:#fff2db;
+  --mono:ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink);background:var(--paper);font-synthesis:none;-webkit-text-size-adjust:100%
+}
+body,h1,h2,h3,p{margin:0}
+button,a,summary,select{touch-action:manipulation;cursor:pointer}
+button,input,select{font:inherit;color:inherit}
+button{background:transparent;border:0;padding:0}
+button:disabled{opacity:.5;cursor:default}
+a{color:var(--blue);text-underline-offset:4px}
+a:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible,.query:focus-within{outline:3px solid #ba571a;outline-offset:3px}
+input:focus,#work:focus,#focus:focus{outline:0}
+code{font:inherit;font-family:var(--mono)}
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+[hidden],details:not([open])>:not(summary){display:none!important}
+svg{flex:none}
+.skip,.sr{position:absolute;top:-900px;left:8px}
+.skip:focus{top:12px;z-index:10;background:white;padding:12px}
+.frame{width:min(92%,1220px);margin:auto}
+header,nav,.brand,.hero,.overview,.origin,.filters,.tools,.query,.inventory summary,.part,.trace,.stopTitle,#pick,#progress,#paging,footer{
+  display:flex;align-items:center
+}
+header,footer,.hero,.overview,.inventory summary,.trace{justify-content:space-between}
+header{height:78px;border-bottom:1px solid var(--line)}
+.brand{gap:11px;font-weight:700;font-size:1.13rem;letter-spacing:-.034em}
+nav{gap:25px}
+nav a,nav button,.quiet,.back{display:inline-flex;align-items:center;justify-content:center;min-height:42px;font-weight:600;font-size:.91rem}
+nav a{color:var(--ink);text-decoration:none}
+nav a:hover,.quiet:hover,.back:hover{text-decoration:underline;text-underline-offset:4px}
+#lang{min-height:36px;min-width:64px;padding:3px 15px;border:1px solid #bfccd8;border-radius:20px}
+#lang:hover,#paging button:not(:disabled):hover,.save summary:hover{background:var(--sky)}
+.hero{gap:6%;padding:33px 0 30px}
+.intro{flex:1;min-width:0}
+h1{font-size:clamp(2.12rem,3.9vw,3.54rem);letter-spacing:-.058em;line-height:1.13;font-weight:700;color:#112e49;text-wrap:balance}
+:lang(zh-CN) h1{font-size:clamp(2rem,3.45vw,3rem);letter-spacing:-.035em;line-height:1.27}
+#intro{margin-top:12px;max-width:651px;font-size:1.05rem;line-height:1.6;color:var(--dim);text-wrap:pretty}
+#drop{background:#ebf2fc;border:1.6px dashed #8aa9cd;border-radius:14px;padding:20px 24px 16px;flex:0 0 32%;min-width:306px;text-align:center}
+#drop.overFile{background:#def5eb;border-color:var(--accent);outline:3px solid #73bfaa}
+#pick{gap:10px;width:100%;max-width:324px;min-height:48px;justify-content:center;margin:auto;background:#2059b0;color:#fff;border-radius:8px;font-size:1.03rem;font-weight:650}
+#pick:not(:disabled):hover{background:#15488e}
+#drag{font-size:.86rem;color:#455f78;margin-top:10px}
+#progress{background:var(--sky);padding:12px 16px;gap:18px;margin-bottom:18px;border-radius:10px;flex-wrap:wrap}
+#cancel,.quiet{color:var(--blue)}
+#progress progress{min-width:64px;flex:1}
+#notice{background:#fff2df;color:#813620;padding:13px 18px;margin:0 0 16px;border-radius:8px}
+.busy .desk,.busy .tools,.busy .filters,.busy .needed{pointer-events:none;opacity:.64}
+.overview{gap:16px;min-height:44px}
+.origin{gap:13px}
+#badge{color:#174d99;background:var(--sky);border-radius:5px;font-size:.79rem;line-height:1.45;font-weight:650;padding:4px 10px;flex:none}
+#badge.own{color:var(--accent);background:var(--mint)}
+#summary{font-size:.94rem;font-weight:600;font-variant-numeric:tabular-nums;word-spacing:.06em}
+#reset{min-width:fit-content}
+.inventory{background:#fff;border:1px solid var(--line);border-radius:9px;color:var(--dim);margin:5px 0 20px}
+.inventory summary,.needed summary{min-height:43px;line-height:1.48;font-size:.89rem}
+.inventory summary{padding:8px 16px;gap:12px}
+.inventory.attention{background:#fff6e7;border-color:#eed9b8;color:#75401c}
+.inventory.attention #warning::before{content:"!";display:inline-flex;justify-content:center;align-items:center;background:#e7ab57;border-radius:50%;font:700 .75rem var(--mono);width:17px;height:17px;margin-right:9px;color:#563011}
+#seeAll{font-weight:600;flex:none}
+#seeAll::after,.needed summary::after,.notes summary::after{content:"";display:inline-block;width:7px;height:7px;border-right:1.6px solid;border-bottom:1.6px solid;transform:translateY(-2px) rotate(45deg);margin:0 3px 0 11px}
+details[open]>summary #seeAll::after,.needed[open] summary::after,.notes[open] summary::after{transform:translateY(2px) rotate(225deg)}
+#parts,#filesNeeded{padding:5px 16px 12px;background:#fff;color:var(--ink);border-radius:0 0 9px 9px;max-height:365px;overflow:auto}
+.group h3,.gap,.limit,.part{font-size:.88rem;line-height:1.6;overflow-wrap:anywhere}
+.group h3{padding-top:12px}
+.gap{color:var(--amber);font-weight:600}
+.part{gap:8px 18px;flex-wrap:wrap;border-bottom:1px solid #e3e9ef;padding:9px 0}
+.part>.path{flex:1;min-width:min(180px,100%)}
+.part>code:first-child{color:var(--blue);font-weight:700}
+.limit,.muted{color:var(--dim)}
+.limit{margin-top:12px}
+#work,#focus{scroll-margin-top:16px}
+.tools{gap:12px;position:relative}
+.query,select,.save summary{border:1px solid #c6d3df;background:#fff;min-height:46px;border-radius:8px;padding:7px 13px;font-size:.94rem}
+.query{flex:1;gap:10px;color:#536e8a}
+.query input{border:0;background:transparent;min-width:0;padding:0;flex:1;color:var(--ink)}
+.query input::placeholder{color:#5a7084;opacity:1}
+.tools label{min-width:0}
+select{display:block;width:clamp(176px,22vw,298px);max-width:100%;padding-right:10px}
+.save{position:relative}
+.save summary{display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--blue);padding:8px 18px}
+.menu{position:absolute;right:0;top:calc(100% + 7px);z-index:4;width:min(320px,90vw);border:1px solid var(--line);background:white;padding:15px;border-radius:12px;box-shadow:0 14px 40px #142c4f1c}
+.menu button{display:block;font-weight:600;text-align:left;width:100%;min-height:46px;border-bottom:1px solid #dee7ee;font-size:.94rem;color:var(--blue)}
+.menu button:hover{background:#f1f6fc}
+.menu p,.menu small{display:block;font-size:.86rem;color:var(--dim)}
+.menu small{padding-top:10px}
+.filters{flex-wrap:wrap;gap:5px 7px;margin:13px 0 0}
+.filters button{line-height:1.44;display:flex;align-items:center;gap:9px;padding:8px 11px;min-height:37px;border:1px solid transparent;border-radius:7px;font-size:.87rem;font-weight:600;color:#415c75}
+.filters button:hover{background:#e6ecf4}
+.filters button[aria-pressed=true]{background:var(--dark);color:white}
+.filters .total{font-family:var(--mono);font-size:.82rem;opacity:.87}
+.planSummary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:start;margin-bottom:10px}
+.planSummary:has(.needed[open]) .needed{grid-column:1/-1}
+.planSummary:has(.needed[open]) .totals{grid-column:1/-1}
+.totals{font-size:.85rem;color:var(--dim);line-height:1.5;display:flex;align-items:center;min-height:42px}
+.needed{min-width:0}
+.needed summary{display:flex;justify-content:flex-end;align-items:center;margin-left:auto;color:var(--blue);font-weight:600;width:max-content;max-width:100%}
+#filesNeeded{border:1px solid var(--line);border-radius:8px;margin-bottom:15px}
+.desk{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(337px,1fr);gap:21px;align-items:start}
+.listing{background:white;border-radius:13px;border:1px solid var(--line)}
+.headrow,.record{display:grid;grid-template-columns:minmax(0,1fr) 111px 111px;gap:12px;padding:0 18px;width:100%;align-items:center;text-align:left}
+.headrow{min-height:43px;border-radius:12px 12px 0 0;border-bottom:1px solid var(--line);background:#edf2f7}
+.headrow,.headrow h2{font-size:.81rem;color:var(--dim);font-weight:600}
+.record{min-height:74px;padding-block:12px;border-bottom:1px solid #e1e7ed}
+.record:last-child{border-bottom:0;border-radius:0 0 12px 12px}
+.record:hover{background:#f3f7fc}
+.record[aria-pressed=true]{background:#eaf2ff;box-shadow:inset 4px 0 var(--blue)}
+.entry{min-width:0}
+.short{display:block;font-size:.99rem;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.secondary{display:flex;align-items:center;gap:7px;font-size:.81rem;line-height:1.5;margin-top:3px;flex-wrap:wrap}
+.folder{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;max-width:44%;color:var(--dim)}
+.flag{color:#435e77}
+.flag::before{content:"·";margin-right:7px;color:#71879a}
+.split{color:#154e98}
+.review,.missing,.loose{color:var(--amber)}
+.over{font:700 .72rem/1.5 var(--mono);border-radius:50%;text-align:center;background:#ffdfac;color:#77310d;width:17px;height:17px}
+.chip{display:inline-flex;align-items:center;justify-content:center;padding:5px 9px;max-width:100%;width:fit-content;font:600 .83rem/1.45 var(--mono);border-radius:6px;overflow-wrap:anywhere}
+.chip.media{color:#1b4e90;background:#dceaff}
+.chip.json{color:#096150;background:var(--mint)}
+.chip.empty{color:#566e85}
+#paging{justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line);font:500 .92rem/1.5 var(--mono)}
+#paging button{font-size:1.25rem;min-width:46px;min-height:40px;border:1px solid var(--line);border-radius:7px}
+.emptyState{padding:34px 18px;text-align:center}
+.emptyState h3{font-size:1.12rem}
+.emptyState p{margin-top:6px;color:var(--dim)}
+.panel{padding:24px;background:#143450;color:#f9fbff;border-radius:14px;min-width:0;position:sticky;top:12px}
+.trace{color:#a9cdef;text-transform:uppercase;font:600 .8rem/1.5 var(--mono);letter-spacing:.08em}
+.back{display:none;color:white}
+.panel h2{font-size:clamp(1.3rem,2vw,1.62rem);letter-spacing:-.025em;line-height:1.35;margin:9px 0 5px;overflow-wrap:anywhere}
+.path,.component{display:block;overflow-wrap:anywhere;font-size:.84rem;line-height:1.55}
+.panel>.path{color:#c2d5e6}
+.album{display:inline-flex;align-items:center;min-height:39px;color:#b0ccff;font-weight:600;text-decoration:underline;text-underline-offset:4px;font-size:.85rem}
+.album:hover{color:white}
+.album:focus-visible,.back:focus-visible{outline-color:#ffce89}
+.rail{margin:13px 0 16px}
+.stop{position:relative;padding-left:24px;padding-bottom:18px}
+.stop:last-child{padding-bottom:0}
+.stop:first-child::before{content:"";position:absolute;left:6px;top:15px;height:100%;border-left:1px dashed #7cabc6}
+.stopTitle{gap:9px;font-size:.87rem;font-weight:650;min-height:29px}
+.stop .chip{margin-left:auto;padding:3px 8px}
+.dot{position:absolute;top:8px;left:0;width:13px;height:13px;border:3px solid #86b8fc;background:var(--dark);border-radius:50%}
+.json .dot{border-color:#6de6bf}
+.where{margin-top:9px;padding:10px 13px;background:#ffffff0d;border:1px solid #ffffff29;border-radius:8px}
+.where .path{color:#d1e1ee}
+.component{font-weight:600;margin-top:5px}
+.where .badge,.absent{font-size:.84rem;color:#d7e9fb}
+.absent{margin-top:6px}
+.outcome{font-size:.94rem;color:#e1effb;line-height:1.6}
+.collision{margin-top:16px;padding:13px 15px;border-radius:9px;background:#ffe6c5;color:#66310a;font-size:.88rem}
+.collision p{margin-top:3px}
+.affected{display:block;font-size:.84rem;overflow-wrap:anywhere;margin-top:7px}
+.compare{font-weight:650;text-decoration:underline;text-underline-offset:4px;min-height:39px;margin-top:2px}
+.notes{margin-top:26px;border-block:1px solid var(--line)}
+.notes summary{display:flex;align-items:center;justify-content:space-between;padding:17px 0;font-weight:600}
+#methodText{display:grid;grid-template-columns:1fr 1fr;gap:13px 36px;color:var(--dim);font-size:.91rem;padding:0 0 21px}
+#methodText p{overflow-wrap:anywhere}
+footer{padding:19px 0 34px;gap:14px;flex-wrap:wrap;font-size:.87rem;color:var(--dim)}
+footer a{display:inline-flex;align-items:center;min-height:38px}
+@media(max-width:1100px){
+ .frame{width:94%}
+ .hero{gap:28px}
+ .desk{gap:14px}
+ .headrow,.record{grid-template-columns:minmax(0,1fr) 90px 90px;gap:9px;padding-inline:14px}
+ .filters{gap:4px}
+ .filters button{gap:6px;padding:7px 9px}
+ .panel{padding:19px}
+}
+@media(max-width:880px){
+ .frame{width:min(93%,770px)}
+ .hero{gap:19px}
+ #drop{min-width:255px;padding:16px}
+ .desk{grid-template-columns:1fr}
+ .panel{position:static}
+ .back{display:block}
+ .headrow,.record{grid-template-columns:minmax(0,1fr) minmax(102px,21%) minmax(102px,21%)}
+ #methodText{grid-template-columns:1fr}
+ .intro p{max-width:100%}
+}
+@media(max-width:720px){
+ header{height:auto;gap:10px;padding:14px 0}
+ .brand{gap:7px;font-size:1.02rem}
+ .brand svg{width:30px;height:30px}
+ nav{gap:16px}
+ nav a,nav button,.quiet{font-size:.84rem}
+ #lang{padding:3px 9px;min-width:47px}
+ .hero{display:block;padding:22px 0 18px}
+ h1,:lang(zh-CN) h1{font-size:clamp(1.78rem,6.8vw,2.35rem)}
+ #intro{font-size:.96rem;margin-top:9px}
+ #drop{display:flex;align-items:center;gap:8px 14px;margin-top:16px;padding:12px;min-width:0}
+ #pick{margin:0;flex:1;font-size:.95rem;min-height:44px}
+ #drag{font-size:.82rem;flex:1;margin:0}
+ .origin{gap:9px}
+ #summary{font-size:.86rem;word-spacing:normal}
+ .inventory{margin-bottom:14px}
+ .inventory summary{padding:8px 12px;font-size:.82rem;gap:6px 11px;flex-wrap:wrap}
+ .tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}
+ .query{grid-column:1/-1}
+ select{width:100%}
+ .save summary{padding-inline:12px}
+ .filters{gap:2px 3px;margin-top:8px}
+ .filters button{min-height:38px;padding:6px 8px;font-size:.85rem}
+ .planSummary{margin:2px 0 4px}
+ .needed summary,.totals{font-size:.81rem;min-height:40px}
+ .planSummary:has(.needed[open]) .needed summary{margin-left:0}
+ .listing{margin-top:6px}
+ .chip{font-size:.8rem;padding-inline:7px}
+}
+@media(max-width:510px){
+ header{flex-wrap:wrap;padding:8px 0}
+ nav{gap:14px}
+ #github{display:none}
+ .frame{width:92%}
+ .overview{gap:9px}
+ #badge{font-size:.74rem;padding-inline:7px}
+ .hero{padding:16px 0 10px}
+ #intro{font-size:.92rem;margin-top:6px}
+ #drop{display:block;margin-top:10px;padding:0;border:none}
+ #pick{max-width:none;width:100%}
+ #drag{display:none}
+ .inventory{margin:2px 0 12px}
+ #summary{font-size:.8rem}
+ .origin{gap:6px}
+ .needed summary,.totals{font-size:.76rem}
+ .headrow,.record{grid-template-columns:minmax(0,1fr) 19% 19%;gap:6px;padding-inline:10px}
+ .headrow,.headrow h2{font-size:.76rem}
+ .record{min-height:68px;padding-block:10px}
+ .short{font-size:.92rem}
+ .secondary{gap:2px 5px;font-size:.76rem}
+ .chip{font-size:.72rem;padding:4px 5px}
+ .panel .chip{font-size:.8rem}
+ .folder{max-width:100%}
+ .flag::before{margin-right:5px}
+ .over{width:16px;height:16px}
+ .panel{padding:15px}
+ .stop{padding-left:20px}
+ .where{padding:8px 10px}
+ .part>.path{flex:0 0 100%;min-width:0}
+}
+@media(max-width:406px){
+ nav{gap:9px}
+ #get{font-size:.78rem}
+ .brand{font-size:.95rem}
+ .filters button{padding:5px 6px}
+ .menu{width:min(84vw,286px)}
+ .chip{padding-inline:4px;font-size:.69rem}
+}
+@media(max-width:355px){
+ header{justify-content:center;gap:5px 14px}
+ nav{gap:22px}
+ #github{display:flex}
+ .hero{padding-top:13px}
+ .needed summary,.totals{font-size:.74rem}
+ .origin{flex-wrap:wrap;gap:4px}
+ .headrow,.record{grid-template-columns:minmax(0,1fr) 20% 20%;padding-inline:8px;gap:4px}
+ .chip{font-size:.65rem}
+ .panel .chip{font-size:.75rem}
+}
+@media(forced-colors:active){
+ .record[aria-pressed=true],.filters [aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
+ .dot{border-color:CanvasText}
+}
+@media print{
+ nav,.tools,.filters,.save,#pick,.back,.quiet,#paging,.hero,.notes,footer,.skip{display:none}
+ .frame{width:100%}
+ .desk{display:block}
+ .record{break-inside:avoid}
+ .panel{position:static;color:black;background:white;break-before:page}
+ .panel *{color:black!important}
+ .needed{margin-top:0}
+}
+</style>
+</head>
+<body>
+<a class="skip" id="skip" href="#work">Skip to results</a>
+<div class="frame">
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 38 38" width="36" height="36" aria-hidden="true">
+      <rect width="38" height="38" rx="10" fill="#17395c"/>
+      <path d="M7 10l8-3 8 3 8-3v21l-8 3-8-3-8 3Z" fill="#eef9f7"/>
+      <path d="M15 7l8 3v21l-8-3Z" fill="#f3aa62"/>
+      <path d="M11 23c4-3 6 1 8-4s4-7 8-4" fill="none" stroke="#17395c" stroke-width="1.6" stroke-dasharray="2.5 1.7"/>
+    </svg>
+    <span>Takeout Part Map</span>
+  </div>
+  <nav>
+   <a id="get" href="https://github.com/weiwwwwww/takeout-part-map/releases/latest/download/takeout-part-map.html">Offline HTML ↓</a>
+   <a href="https://github.com/weiwwwwww/takeout-part-map" id="github">GitHub ↗</a>
+   <button type="button" id="lang" lang="zh-CN">中文</button>
+  </nav>
+</header>
+<main>
+  <div class="hero">
+    <div class="intro">
+      <h1 id="heading">Which ZIP has the JSON?</h1>
+      <p id="intro">Find a photo and its metadata across Google Photos Takeout archives. Choose all the ZIPs from one export, without extracting them.</p>
+    </div>
+    <div id="drop">
+      <button type="button" id="pick"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/><path d="M8 13h8M12 9v8"/></svg><span id="pickText">Choose ZIP files</span></button>
+      <input id="files" type="file" multiple accept=".zip,application/zip" hidden>
+      <p id="drag">Or drop ZIPs here · Nothing is uploaded</p>
+    </div>
+  </div>
+  <div id="progress" hidden role="status">
+    <span id="working"></span><progress id="meter" aria-label="ZIPs"></progress><button id="cancel" type="button">Cancel</button>
+  </div>
+  <p id="notice" role="alert" hidden></p>
+  <div class="overview">
+    <div class="origin"><strong id="badge"></strong><span id="summary"></span></div>
+    <button class="quiet" id="reset" type="button">Reset</button>
+  </div>
+  <details class="inventory" id="inventory">
+    <summary><span id="warning"></span><span id="seeAll"></span></summary>
+    <div id="parts"></div>
+  </details>
+  <div class="tools" id="work" tabindex="-1">
+    <label class="query">
+      <svg viewBox="0 0 22 22" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6.5"/><path d="m14 14 5 5"/></svg>
+      <input type="search" id="find" spellcheck="false" maxlength="250" autocomplete="off" aria-label="Search" placeholder="Search by album or file">
+    </label>
+    <label><span class="sr" id="groupLabel">Series</span>
+      <select id="series"></select>
+    </label>
+    <details class="save" id="save">
+      <summary id="saveLabel">Export list ↓</summary>
+      <div class="menu">
+        <p id="scope"></p>
+        <button id="counts" type="button"></button>
+        <button id="private" type="button"></button>
+        <small id="sensitive"></small>
+      </div>
+    </details>
+  </div>
+  <div class="filters" id="filters" role="group" aria-label="Filter"></div>
+  <div class="planSummary">
+  <div id="totals" class="totals" aria-live="polite" aria-atomic="true"></div>
+  <details class="needed" id="needed">
+    <summary id="keep"></summary>
+    <div id="filesNeeded"></div>
+  </details>
+  </div>
+  <div class="desk">
+    <section aria-labelledby="caseLabel" class="listing">
+      <div class="headrow">
+        <h2 id="caseLabel">File</h2><span id="ml">Media ZIP</span><span id="jl">JSON ZIP</span>
+      </div>
+      <div id="rows"></div>
+      <div id="paging"><button id="previous" type="button">←</button><span id="position"></span><button id="next" type="button">→</button></div>
+    </section>
+    <section class="panel" id="focus" tabindex="-1" aria-label="Selected file"></section>
+  </div>
+  <details class="notes" id="notes">
+    <summary id="method">How names are compared</summary>
+    <div id="methodText"></div>
+  </details>
+  <noscript>The local comparison needs JavaScript. 本机核对需要在浏览器中启用 JavaScript。</noscript>
+</main>
+<footer>
+  <span id="foot"></span>
+  <a id="other" href="https://weiwwwwww.github.io/photo-transfer-check/#content"></a>
+</footer>
+</div>
+<script>
+'use strict';
+(() => {
+// Directory records only. The byte source is shared by the browser and Node.
+const LIMITS = Object.freeze({
+  archives: 400,
+  entries: 250_000,
+  directory: 48 * 1024 * 1024,
+  directories: 96 * 1024 * 1024,
+  name: 4096
+});
+
+function demand(condition, code = 'FORMAT') {
+  if (!condition) throw Object.assign(new Error(code), { code });
+}
+
+function u16(view, offset) { return view.getUint16(offset, true); }
+function u32(view, offset) { return view.getUint32(offset, true); }
+function u64(view, offset) {
+  const value = Number(view.getBigUint64(offset, true));
+  demand(Number.isSafeInteger(value), 'LIMIT');
+  return value;
+}
+
+function fromBlob(blob) {
+  return {
+    size: blob.size,
+    async read(offset, length) {
+      const slice = blob.slice(offset, offset + length);
+      return new Uint8Array(await slice.arrayBuffer());
+    }
+  };
+}
+
+async function footer(read, size) {
+  demand(size >= 22);
+  // With an empty ZIP comment, only the 22-byte end marker is needed.
+  const end = await read(size - 22, 22);
+  if (u32(end, 0) === 0x06054b50 && !u16(end, 20)) {
+    return { offset: size - 22, end };
+  }
+  const span = Math.min(size, 22 + 65535);
+  const tail = await read(size - span, span);
+  for (let p = span - 23; p >= 0; p--) {
+    if (u32(tail, p) !== 0x06054b50 || p + 22 + u16(tail, p + 20) !== span) continue;
+    return {
+      offset: size - span + p,
+      end: new DataView(tail.buffer, tail.byteOffset + p, 22)
+    };
+  }
+  demand(false);
+}
+
+async function location(read, size) {
+  const { offset, end } = await footer(read, size);
+  const entries = u16(end, 10), length = u32(end, 12), start = u32(end, 16);
+  const disk = u16(end, 4), first = u16(end, 6), local = u16(end, 8);
+  const required = entries === 65535 || length === 0xffffffff || start === 0xffffffff;
+  if ((required || start + length !== offset) && offset >= 20) {
+    const locator = await read(offset - 20, 20);
+    if (u32(locator, 0) === 0x07064b50) {
+      demand(u32(locator, 4) === 0 && u32(locator, 16) === 1, 'VOLUMES');
+      const pos = u64(locator, 8);
+      demand(pos <= offset - 76);
+      const wide = await read(pos, 56);
+      demand(u32(wide, 0) === 0x06064b50 && u64(wide, 4) === offset - 32 - pos);
+      const n = u64(wide, 32), bytes = u64(wide, 40), at = u64(wide, 48);
+      demand(u32(wide, 16) === 0 && u32(wide, 20) === 0 && u64(wide, 24) === n, 'VOLUMES');
+      demand((disk === 0 || disk === 65535) && (first === 0 || first === 65535), 'VOLUMES');
+      demand((entries === 65535 || entries === n) && (local === 65535 || local === n));
+      demand((length === 0xffffffff || length === bytes) && (start === 0xffffffff || start === at));
+      demand(at === pos - bytes);
+      return { entries: n, start: at, length: bytes, zip64: true };
+    }
+  }
+  // 65535 is also a legal exact count in an old-style archive.
+  demand(disk === 0 && first === 0 && local === entries, 'VOLUMES');
+  demand(length !== 0xffffffff && start !== 0xffffffff && start === offset - length);
+  return { entries, start, length, zip64: false };
+}
+
+const utf8Names = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+function regularPath(name) {
+  return !!name && !/[\x00-\x1f\x7f\\\u202a-\u202e\u2066-\u2069]/.test(name) &&
+    !/^(?:\/|[A-Za-z]:)/.test(name) && !/(?:^|\/)\.{1,2}(?:\/|$)/.test(name) &&
+    !name.includes('//') && !name.endsWith('/');
+}
+
+function indexNames(view, entries) {
+  const names = [];
+  let p = 0, skipped = 0, folders = 0;
+  for (let i = 0; i < entries; i++) {
+    demand(p + 46 <= view.byteLength && u32(view, p) === 0x02014b50);
+    const bits = u16(view, p + 8), attr = u32(view, p + 38);
+    const disk = u16(view, p + 34);
+    demand(disk === 0, 'VOLUMES');
+    const length = u16(view, p + 28), extra = u16(view, p + 30), comment = u16(view, p + 32);
+    const begin = p + 46;
+    const unix = view.getUint8(p + 5) === 3;
+    p = begin + length + extra + comment;
+    demand(p <= view.byteLength);
+    if (!length || length > LIMITS.name || (bits & 0x2041)) {
+      skipped++;
+      continue;
+    }
+    const raw = new Uint8Array(view.buffer, view.byteOffset + begin, length);
+    const kind = attr >>> 28;
+    if (raw[length - 1] === 47 || (attr & 16) || (unix && kind === 4)) {
+      folders++;
+      continue;
+    }
+    if (unix && kind !== 0 && kind !== 8) {
+      skipped++;
+      continue;
+    }
+    let name;
+    try { name = utf8Names.decode(raw); } catch { skipped++; continue; }
+    if (!regularPath(name)) { skipped++; continue; }
+    names.push(name);
+  }
+  demand(p === view.byteLength);
+  return { names, skipped, folders };
+}
+
+async function readDirectory(source, room = LIMITS) {
+  const size = source.size;
+  demand(Number.isSafeInteger(size) && size >= 0);
+  let readBytes = 0;
+  async function read(offset, length) {
+    demand(offset >= 0 && length >= 0 && offset <= size - length);
+    const data = await source.read(offset, length);
+    demand(data instanceof Uint8Array && data.byteLength === length, 'IO');
+    readBytes += length;
+    return new DataView(data.buffer, data.byteOffset, data.byteLength);
+  }
+  const info = await location(read, size);
+  demand(info.entries <= Math.min(LIMITS.entries, room.entries) &&
+    info.length <= Math.min(LIMITS.directory, room.directories), 'LIMIT');
+  demand(info.entries * 46 <= info.length);
+  const records = await read(info.start, info.length);
+  return {
+    ...indexNames(records, info.entries),
+    entries: info.entries, directoryBytes: info.length, zip64: info.zip64, readBytes
+  };
+}
+
+// Keep readable parts when another part cannot be opened. Never count a failed
+// read as an empty ZIP. The UI and CLI always report partial selections.
+async function scanParts(sources, onProgress = () => {}) {
+  demand(sources.length > 0 && sources.length <= LIMITS.archives, 'COUNT');
+  const room = { entries: LIMITS.entries, directories: LIMITS.directories };
+  const results = [];
+  for (const [i, item] of sources.entries()) {
+    await onProgress(i, sources.length);
+    let result;
+    try {
+      result = await item.directory(room);
+    } catch (error) {
+      const code = ['FORMAT', 'VOLUMES', 'LIMIT'].includes(error?.code) ? error.code : 'IO';
+      results.push({ name: item.name, error: code, names: [] });
+      continue;
+    }
+    room.entries -= result.entries;
+    room.directories -= result.directoryBytes;
+    results.push({ name: item.name, ...result });
+  }
+  return results;
+}
+
+
+const MEDIA = /\.(?:jpe?g|heic|heif|avif|png|gif|webp|bmp|tiff?|dng|cr[23]|arw|nef|orf|rw2|raf|raw|mov|mp4|m4v|mpg|mpeg|avi|mkv|webm|3gp|m2ts|mts|wmv)$/i;
+const SUFFIX = 'supplemental-metadata';
+
+function partName(name) {
+  const match = /^takeout-(\d{8}T\d{6}Z)-(?:([1-9]\d{0,5})-)?(\d{3,6})\.zip$/i.exec(name);
+  if (!match || +match[3] < 1) return null;
+  const batch = match[1].toUpperCase() + (match[2] ? '-' + match[2] : '');
+  return { batch, number: Number(match[3]) };
+}
+
+// A sidecar can put the copy number after the extension or after the entire
+// supplemental suffix. Never search by a bare prefix or drop a folder name.
+function targetOf(path) {
+  if (!/\.json$/i.test(path)) return null;
+  const slash = path.lastIndexOf('/') + 1;
+  let base = path.slice(slash, -5);
+  const number = /\([1-9]\d*\)$/.exec(base)?.[0];
+  if (number) base = base.slice(0, -number.length);
+  const dot = base.lastIndexOf('.');
+  const tail = base.slice(dot + 1).toLowerCase();
+  if (dot > 0 && tail.length >= 3 && SUFFIX.startsWith(tail)) base = base.slice(0, dot);
+  if (!MEDIA.test(base)) return null;
+  if (number) {
+    const end = base.lastIndexOf('.');
+    if (/\(\d+\)$/.test(base.slice(0, end))) return null;
+    base = base.slice(0, end) + number + base.slice(end);
+  }
+  return path.slice(0, slash) + base;
+}
+
+function buckets(values, keyOf) {
+  const byKey = new Map();
+  for (const item of values) {
+    const key = keyOf(item);
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(item);
+  }
+  return byKey;
+}
+
+const padNumber = n => String(n).padStart(3, '0');
+const fold = text => text.normalize('NFC').toLowerCase();
+function compare(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+
+function numberGaps(numbers) {
+  let expected = 1;
+  const gaps = [];
+  for (const n of [...new Set(numbers)].sort((a, b) => a - b)) {
+    if (n > expected) gaps.push([expected, n - 1]);
+    expected = n + 1;
+  }
+  return gaps;
+}
+
+function showGaps(gaps) {
+  return gaps.map(([a,b]) => a === b ? padNumber(a) : padNumber(a) + '–' + padNumber(b)).join(', ');
+}
+
+function labelParts(inputs) {
+  const parts = inputs.map((input, index) => {
+    const stamp = partName(input.name);
+    return {
+      input: index, name: input.name, batch: stamp?.batch ?? null,
+      number: stamp?.number ?? null, error: input.error ?? null,
+      skipped: input.skipped || 0, entries: input.entries ?? input.names.length,
+      zip64: !!input.zip64, media: 0, json: 0, other: 0
+    };
+  }).sort((a,b) => compare(a.batch ?? '~', b.batch ?? '~') ||
+    a.number - b.number || compare(a.name,b.name) || a.input - b.input);
+  const series = [];
+  for (const group of buckets(parts, p => p.batch ?? p.input).values()) {
+    const sid = 'S' + (series.length + 1);
+    const counts = buckets(group, p => p.number);
+    const recognized = group[0].batch !== null;
+    const gaps = recognized ? numberGaps(group.map(p => p.number)) : [];
+    const repeated = [];
+    let index = 0;
+    for (const p of group) {
+      p.sid = sid;
+      p.repeat = counts.get(p.number).length > 1;
+      let suffix = '';
+      if (p.repeat) {
+        if (repeated.at(-1) !== p.number) { repeated.push(p.number); index = 0; }
+        suffix = '/' + (++index);
+      }
+      p.id = recognized ? sid + '·' + padNumber(p.number) + suffix : sid;
+      // Repeated part numbers or unknown filenames are standalone islands.
+      p.scope = p.repeat || !recognized ? 'P' + p.input : sid;
+    }
+    series.push({ sid, batch: group[0].batch, parts: group, gaps, repeated });
+  }
+  return { parts, series };
+}
+
+function status(row) {
+  if (!row.media.length) return 'loose';
+  if (row.media.length > 1 || row.json.length > 1) return 'review';
+  if (!row.json.length) return 'missing';
+  return row.media[0].part === row.json[0].part ? 'local' : 'split';
+}
+
+function buildMap(inputs) {
+  if (!inputs.length || inputs.length > LIMITS.archives) throw new RangeError('COUNT');
+  const { parts, series } = labelParts(inputs);
+  const lookup = new Map(), paths = new Map(), overlaps = [];
+  const rows = [];
+  for (const p of parts) {
+    if (p.error) continue;
+    for (const path of inputs[p.input].names) {
+      if (!regularPath(path)) { p.skipped++; continue; }
+      if (/(?:^|\/)(?:__MACOSX\/|\._)/.test(path)) { p.other++; continue; }
+      const media = MEDIA.test(path);
+      const target = media ? path : targetOf(path);
+      if (!target) { p.other++; continue; }
+      const key = p.scope + '\0' + target;
+      let row = lookup.get(key);
+      if (!row) {
+        row = { sid: p.sid, target, media: [], json: [], overlap: false };
+        lookup.set(key, row);
+        rows.push(row);
+      }
+      const kind = media ? 'media' : 'json';
+      const entry = { path, part: p.id };
+      row[kind].push(entry);
+      p[kind]++;
+      // This broader comparison only raises warnings. It never links files.
+      const pathKey = fold(path);
+      const prior = paths.get(pathKey);
+      if (prior) {
+        if (!prior.matches) {
+          prior.matches = [prior.entry];
+          overlaps.push(prior.matches);
+          prior.row.overlap = true;
+        }
+        prior.matches.push(entry);
+        row.overlap = true;
+      } else {
+        paths.set(pathKey, { entry, row });
+      }
+    }
+  }
+  for (const row of rows) row.status = status(row);
+  const ranks = { split: 0, review: 1, missing: 2, loose: 3, local: 4 };
+  rows.sort((a,b) => ranks[a.status] - ranks[b.status] || Number(b.overlap) - Number(a.overlap)
+    || compare(a.target,b.target) || compare(a.sid,b.sid));
+  const incomplete = parts.some(p => p.error || p.skipped || !p.batch || p.repeat) ||
+    series.some(s => s.gaps.length);
+  return { series, parts, rows, overlaps, incomplete };
+}
+
+const VIEWS = ['all','split','overlap','review','missing','loose','local'];
+
+function selectRows(report, { query = '', view = 'all', series = '' } = {}) {
+  if (!VIEWS.includes(view)) throw new RangeError('VIEW');
+  const text = query.trim();
+  // The folder shortcut uses =path/ to avoid matches in same-named subtrees.
+  const parent = text.startsWith('=') && text.endsWith('/') && text.length > 2
+    ? text.slice(1) : '';
+  const needle = parent ? '' : fold(text);
+  const rows = [];
+  const needed = new Set();
+  const counts = Object.fromEntries(VIEWS.map(v => [v, 0]));
+  const belongs = e => fold(e.path).includes(needle);
+  let media = 0, json = 0;
+  for (const row of report.rows) {
+    if (series && row.sid !== series) continue;
+    if (parent && row.target.slice(0, row.target.lastIndexOf('/') + 1) !== parent) continue;
+    if (needle && !fold(row.target).includes(needle) && !row.json.some(belongs)) continue;
+    counts.all++;
+    counts[row.status]++;
+    if (row.overlap) counts.overlap++;
+    if (view !== 'all' && !(view === 'overlap' ? row.overlap : row.status === view)) continue;
+    rows.push(row);
+    media += row.media.length;
+    json += row.json.length;
+    for (const e of row.media) needed.add(e.part);
+    for (const e of row.json) needed.add(e.part);
+  }
+  return { rows, counts, media, json, parts: report.parts.filter(p => needed.has(p.id)) };
+}
+
+// Summary output uses anonymous part IDs. Only an explicit request for paths
+// includes archive names, filenames and relative directories.
+function plan(report, selection, withPaths = false) {
+  const data = {
+    format: 'takeout-part-map/1',
+    scope: 'Selected ZIP directories, filename candidates only. No media or JSON validation.',
+    incompleteOrIsolated: !!report.incomplete,
+    selectedArchives: report.parts.length,
+    failedArchives: report.parts.filter(p => p.error).map(p => ({ id: p.id, code: p.error })),
+    skippedEntries: report.parts.reduce((n,p) => n+p.skipped, 0),
+    otherFiles: report.parts.reduce((n,p) => n+p.other, 0),
+    series: report.series.map(s => ({
+      id: s.sid, recognized: !!s.batch, observedParts: s.parts.length,
+      gaps: s.gaps, repeatedNumbers: s.repeated
+    })),
+    visible: {
+      cases: selection.rows.length, media: selection.media, sidecars: selection.json,
+      nameOverlaps: selection.rows.reduce((n,r) => n+Number(r.overlap), 0),
+      byStatus: Object.fromEntries(VIEWS.filter(k => k !== 'all' && k !== 'overlap').map(k =>
+        [k, selection.rows.reduce((n,r) => n + Number(r.status === k), 0)])),
+      parts: selection.parts.map(p => p.id)
+    }
+  };
+  if (withPaths) {
+    data.archiveNames = selection.parts.map(p => ({ id: p.id, name: p.name }));
+    data.rows = selection.rows;
+  }
+  return data;
+}
+
+// Synthetic directory entries only. There are no embedded or remote photos.
+function sampleParts() {
+  const part = (suffix, names) => ({
+    name: 'takeout-20260309T091500Z-' + suffix + '.zip',
+    names: names.map(n => 'Takeout/Google Photos/' + n)
+  });
+  return [
+    part('1-001', [
+      'Coast/Tidepool.jpg',
+      'Coast/Jetty(1).mp4',
+      'Coast/Shell.heic',
+      'Coast/metadata.json',
+      'Coast/Lighthouse.jpg',
+      'Coast/Lighthouse.jpg.json'
+    ]),
+    part('1-002', [
+      'Coast/Tidepool.jpg.supplemental-metadata.json',
+      'Lanterns/Night.webp',
+      'Lanterns/Night.webp.json',
+      'Lanterns/Night.webp.supplemental-metadata.json',
+      'Lanterns/Steps.mov.supplemental-metadata.json'
+    ]),
+    part('1-004', [
+      'Coast/Jetty.mp4.supplemental-meta(1).json',
+      'Lanterns/青石路.jpg',
+      'Lanterns/青石路.jpg.json'
+    ]),
+    part('2-001', [
+      'Coast/Tidepool.jpg',
+      'Coast/Tidepool.jpg.supplemental-metadata.json'
+    ])
+  ];
+}
+
+const get = id => document.getElementById(id);
+const make = (tag, name = '', text = '') => {
+  const el = document.createElement(tag);
+  if (name) el.className = name;
+  if (text) el.textContent = text;
+  return el;
+};
+const span = (name, text) => make('span', name, text);
+const mono = (s, cls = '') => make('code', cls, s);
+const action = (name, text, run) => {
+  const btn = make('button', name, text);
+  btn.type = 'button';
+  btn.onclick = run;
+  return btn;
+};
+const set = (id, text) => { get(id).textContent = text; };
+const attrs = (id, text) => get(id).setAttribute('aria-label',text);
+const parseLang = () => window.location.hash === '#zh' ||
+  (window.location.hash !== '#en' && navigator.language.toLowerCase().startsWith('zh'));
+let zh = parseLang();
+const t = (en, cn) => zh ? cn : en;
+const count = n => n.toLocaleString(zh ? 'zh-CN' : 'en-US');
+const PAGE = 10;
+const byId = new Map();
+const related = new Map();
+const state = { demo:true, report:null, selected:null, view:'all', selectedRow:null, page:0 };
+let session = 0, timer;
+const fullPath = s => {
+  const el = mono(s, 'path');
+  el.dir = 'auto';
+  return el;
+};
+const shortName = path => path.slice(path.lastIndexOf('/') + 1);
+const folder = path => path.slice(0, Math.max(0,path.lastIndexOf('/')));
+const format = {
+  all: ['All','全部'], split:['Across ZIPs','跨包配对'], overlap:['Path overlap','路径重叠'],
+  review:['Ambiguous','多个候选'], missing:['Media only','只见照片或视频'],
+  loose:['JSON only','只见 JSON'], local:['Same ZIP','同一个包']
+};
+const label = key => t(...format[key]);
+const reason = code => t(...({
+  FORMAT:['Cannot read the ZIP directory','无法读取 ZIP 目录'],
+  LIMIT:['Directory or count limit reached','目录或条目超出限制'],
+  VOLUMES:['Unsupported spanned ZIP','不支持分卷压缩格式'],
+  IO:['Read failed. Check local availability.','读取失败，请检查文件是否已下载']
+})[code]);
+
+function copyText() {
+  document.documentElement.lang = t('en','zh-CN');
+  document.title = t('Find photos and JSON across ZIPs','跨压缩包查找照片和 JSON') + ' · Takeout Part Map';
+  const strings = {
+    skip:['Skip to results','跳到结果'], lang:['中文','English'],
+    get:['Offline HTML ↓','离线版 ↓'],
+    heading:['Which ZIP has the JSON?','照片的 JSON 在哪个包？'],
+    intro:['Choose the ZIPs from one Google Photos Takeout export. Match photos to JSON by name, right on this device. No extraction needed.',
+      '选中同一批 Google 相册导出的全部 ZIP。在本机按文件名查找，无需解压。'],
+    pickText:['Choose ZIP files','选择 ZIP 文件'],
+    drag:['Or drop ZIPs here · Stays on this device','也可以把多个 ZIP 拖到这里 · 仅在本机读取'],
+    cancel:['Cancel','取消'], groupLabel:['Export series','导出系列'],
+    saveLabel:['Export report ↓','导出报告 ↓'],
+    counts:['Summary without filenames','导出汇总，不含文件名'],
+    private:['Private list with paths','导出含完整路径的清单'],
+    sensitive:['Private lists contain archive and file names. Check before sharing.',
+      '详细清单含压缩包名和包内路径。请留在本机，分享前仔细检查。'],
+    caseLabel:['Photo or video','照片或视频'], ml:['Media ZIP','媒体包'], jl:['JSON ZIP','JSON 包'],
+    method:['Matching rules and limits','查看配对规则与限制'],
+    foot:['Independent tool · Local analysis · No uploads','独立工具 · 只在本机核对 · 不上传文件'],
+    other:['Compare two extracted folders ↗','解压后核对两个文件夹 ↗']
+  };
+  for (const [id, values] of Object.entries(strings)) set(id,t(...values));
+  get('lang').lang = t('zh-CN','en');
+  get('find').placeholder = t('Search by album or filename','搜索相册或文件名');
+  attrs('find',get('find').placeholder);
+  attrs('filters',t('Choose a filter','筛选方式'));
+  attrs('focus',t('Selected file','选中文件'));
+  attrs('previous',t('Previous page','上一页'));
+  attrs('next',t('Next page','下一页'));
+  get('methodText').replaceChildren(...[
+    ['Choose all parts together. Each selection replaces the previous one. Only ZIP directory records are interpreted. A footer search may read up to the last 65,557 bytes. No extraction, edits, uploads or saved history.',
+      '一次选中所有包。每次选择会替换上一批。只解析 ZIP 目录记录，查找尾部标记时最多读取末尾 65,557 字节。不解压、不改写、不上传，也不保存历史。'],
+    ['S1, S2, … label export series in this selection. In takeout-DATE-1-002.zip, 1 identifies the series and 002 the part. A new timestamp or series starts a separate group. Unknown names and repeated part numbers stay isolated. The last part number cannot be inferred.',
+      'S1、S2 等是本次选择中的系列代号。takeout-日期-1-002.zip 中，1 是系列，002 是包号。时间戳或系列不同就分开。无法识别的名称和重复包号独立核对。只看编号无法判断最后一包是否齐全。'],
+    ['Search matches part of a path, ignoring case. Use =Takeout/Google Photos/Coast/ for just that folder, preserving case and excluding subfolders.',
+      '普通搜索忽略大小写，可输入部分路径。若只查指定目录，使用 =Takeout/Google Photos/Coast/，区分大小写且不含子目录。'],
+    ['Only exact folder and media names within the same series can pair. Supported patterns include photo.jpg.json, photo.jpg.supplemental-metadata.json and suffixes shortened to at least .sup.json. A copy marker can move from photo(1).jpg to photo.jpg.suppl(1).json.',
+      '只有同一系列、同一目录、媒体名完全一致才配对。能识别 photo.jpg.json、photo.jpg.supplemental-metadata.json 和最短为 .sup.json 的截短后缀。也能识别 photo(1).jpg 对应 photo.jpg.suppl(1).json。'],
+    ['Path overlap compares media and recognized sidecar paths across the entire selection, ignoring case and normalizing Unicode to NFC. It is a warning only. Inspect each series in its own folder. Never merge, overwrite or delete files based on a name match.',
+      '路径重叠检查覆盖全部已选 ZIP 的媒体和可识别说明文件。检查时忽略大小写，使用 Unicode NFC 归一化。重名只作提醒，请分开保存每个系列，不要根据名称合并、覆盖或删除原件。'],
+    ['No JSON contents, timestamps, EXIF data or photo bytes are compared. An unmatched filename may be truncated or follow another convention. Generic album JSON and other file types are counted separately. Results cannot establish backup completeness.',
+      '不比对 JSON 内容、时间、EXIF 或图像内容。未匹配的文件也可能被截短或采用其他命名规则。相册信息 JSON 等其他文件另计。结果无法证明备份完整。'],
+    ['Up to 400 independent ZIPs with UTF-8 names, including standard single-disk ZIP64. Up to 250,000 records, 48 MiB per directory and 96 MiB total. No split-volume, encrypted or TAR archives. For large exports use a desktop browser.',
+      '最多 400 个独立 ZIP，支持 UTF-8 名称和常规单盘 ZIP64。最多 25 万条记录，单个目录上限 48 MiB，目录总计 96 MiB。分卷格式、加密包及 TAR 不支持。大批量请用电脑浏览器。']
+  ].map(a=>make('p','',t(...a))));
+}
+
+function loadData(raw, demo) {
+  state.demo = demo;
+  state.report = buildMap(raw);
+  state.selectedRow = null;
+  state.view = 'all';
+  state.page = 0;
+  byId.clear();
+  related.clear();
+  for (const matches of state.report.overlaps) {
+    related.set(fold(matches[0].path),matches);
+  }
+  for (const p of state.report.parts) byId.set(p.id,p);
+  get('inventory').open = false;
+  get('needed').open = false;
+  get('save').open = false;
+  get('find').value = '';
+  inventory('');
+  filter();
+}
+
+function inventory(series) {
+  const {parts,series:groups} = state.report;
+  set('badge',state.demo ? t('Sample','示例') : t('Your files','本机文件'));
+  get('badge').classList.toggle('own',!state.demo);
+  set('reset',state.demo ? t('Reset sample','重置示例') : t('Clear files','清除本页选择'));
+  const media = parts.reduce((n,p)=>n+p.media,0), json = parts.reduce((n,p)=>n+p.json,0);
+  const skipped = parts.reduce((n,p)=>n+p.skipped,0);
+  const other = parts.reduce((n,p)=>n+p.other,0);
+  const errors = parts.filter(p=>p.error).length;
+  const summary=t(
+    count(parts.length)+(parts.length===1?' ZIP':' ZIPs')+' · '+count(groups.length)+' series · '+count(media)+' media · '+count(json)+' JSON',
+    count(parts.length)+' 包 · '+count(groups.length)+' 系列 · '+count(media)+' 媒体 · '+count(json)+' JSON'
+  );
+  set('summary',summary);
+  const picker = get('series');
+  picker.replaceChildren(new Option(t('All series','全部系列'),''));
+  const body = get('parts');
+  body.replaceChildren();
+  const warnings = [];
+  if (errors) warnings.push(t(count(errors)+' unreadable ZIP(s)',count(errors)+' 个包未能读取'));
+  if (skipped) warnings.push(t(count(skipped)+' skipped entries',count(skipped)+' 条未读取'));
+  const unknown = parts.filter(p=>!p.batch).length;
+  if (unknown) warnings.push(t(unknown+' unknown name(s), isolated',unknown+' 个包名无法识别，已独立核对'));
+  for (const group of groups) {
+    const title=group.sid+'  ·  '+(group.batch || t('Standalone','独立包'));
+    picker.append(new Option(title,group.sid));
+    const section = make('section','group');
+    section.append(make('h3','',title));
+    if(group.gaps.length) {
+      const list=showGaps(group.gaps);
+      const message=t('Number gap in '+group.sid+' · '+list,group.sid+' 未见包号 '+list);
+      warnings.push(message.length>58 ? t('Number gaps in ','编号有缺口 ')+group.sid : message);
+      section.append(make('p','gap',message));
+    }
+    if(group.repeated.length) {
+      warnings.push(t('Repeated number in '+group.sid,group.sid+' 包号重复'));
+      section.append(make('p','gap',t('Repeated numbers, kept apart · ','以下包号重复，已分开核对 · ')+group.repeated.join(', ')));
+    }
+    for(const p of group.parts) {
+      const r=make('div','part');
+      r.append(mono(p.id),fullPath(p.name),span(p.error?'gap':'muted',p.error ? reason(p.error) :
+        t(p.media+' media · ',p.media+' 媒体 · ')+p.json+' JSON'+(p.skipped?t(' · '+p.skipped+' skipped',' · 跳过 '+p.skipped):'')+(p.zip64?' · ZIP64':'')));
+      section.append(r);
+    }
+    body.append(section);
+  }
+  body.append(make('p','limit',t(
+    'Other files outside matching rules · '+count(other)+'. Compare these part numbers with your download list, including the final part.',
+    '其他文件共 '+count(other)+' 个，未参加配对。请对照导出清单核实包号，包括最后一包。')));
+  picker.value=series;
+  get('inventory').classList.toggle('attention',!!warnings.length);
+  const shown=warnings.slice(0,2).join(' · ')+(warnings.length>2?' +'+(warnings.length-2):'');
+  const note=t('Check your list.','请核对。');
+  set('warning',warnings.length?shown+' · '+note:t('Check all selected part numbers against the export list.','请对照导出清单核对所有包号。'));
+  set('seeAll',t('ZIP inventory','查看压缩包'));
+}
+
+function filter(hold = false) {
+  clearTimeout(timer);
+  timer=0;
+  state.selected = selectRows(state.report, {
+    view:state.view, query:get('find').value, series:get('series').value
+  });
+  const s = state.selected;
+  if (!hold || !s.rows.includes(state.selectedRow)) {
+    state.page = 0;
+    state.selectedRow = s.rows[0];
+  }
+  const buttons = get('filters');
+  buttons.replaceChildren();
+  for (const key of VIEWS) {
+    const option=action('',label(key),()=>{
+      state.view=key;
+      filter();
+      get('filters').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    });
+    option.dataset.view=key;
+    option.setAttribute('aria-pressed',String(key===state.view));
+    option.append(span('total', count(s.counts[key])));
+    buttons.append(option);
+  }
+  set('totals', t(
+    count(s.rows.length)+(s.rows.length===1?' case':' cases')+' · '+count(s.media)+' media · '+count(s.json)+' JSON',
+    count(s.rows.length)+' 组 · '+count(s.media)+' 媒体 · '+count(s.json)+' JSON'
+  ));
+  set('scope', t('Export '+count(s.rows.length)+(s.rows.length===1?' case':' cases')+' as JSON.','按当前筛选导出 '+count(s.rows.length)+' 组结果。'));
+  get('private').disabled=!s.rows.length;
+  get('needed').hidden=!s.parts.length;
+  get('needed').open=false;
+  set('keep',t('ZIPs to check','对应压缩包')+'  ·  '+s.parts.length);
+  get('filesNeeded').replaceChildren(...s.parts.map(p=>{
+    const node=make('div','part');
+    node.append(mono(p.id), fullPath(p.name));
+    return node;
+  }));
+  table();
+}
+
+function chip(entries,type) {
+  const unique = [...new Set(entries.map(e=>e.part))];
+  if (!unique.length) return span('chip empty','—');
+  return mono(unique.length > 1 ? unique.length+' ZIPs' : unique[0], 'chip '+type);
+}
+
+function focusWhenNarrow(id) {
+  if (!matchMedia('(max-width: 880px)').matches) return;
+  const el=get(id);
+  el.focus({ preventScroll:true });
+  el.scrollIntoView({ block:'start' });
+}
+
+function table() {
+  const { rows }=state.selected;
+  const start=PAGE*state.page;
+  const list=get('rows');
+  list.replaceChildren();
+  for (const row of rows.slice(start,start+PAGE)) {
+    const btn=action('record','', () => {
+      state.selectedRow=row;
+      for(const el of list.children) el.setAttribute('aria-pressed',String(el===btn));
+      detail();
+      focusWhenNarrow('focus');
+    });
+    const name=span('entry');
+    const title=span('short',shortName(row.target));
+    title.dir='auto';
+    const path=folder(row.target);
+    const folderText=span('folder',path ? shortName(path) : t('Top level','根目录'));
+    const line=span('secondary');
+    line.append(folderText,span('flag '+row.status,label(row.status)));
+    if(row.overlap) {
+      const mark=span('over','!');
+      mark.title=label('overlap');
+      line.append(mark);
+    }
+    name.append(title,line);
+    btn.append(name,chip(row.media,'media'),chip(row.json,'json'));
+    btn.setAttribute('aria-pressed',String(state.selectedRow===row));
+    btn.setAttribute('aria-label',[
+      row.target,label(row.status),row.overlap?label('overlap'):'',
+      t('Media ZIP ','媒体包 ')+btn.children[1].textContent,t('JSON ZIP ','JSON 包 ')+btn.children[2].textContent
+    ].filter(Boolean).join(' · '));
+    list.append(btn);
+  }
+  if (!rows.length) {
+    const empty = make('div','emptyState');
+    const none = !state.report.rows.length;
+    empty.append(make('h3','',none?t('No recognized media or sidecars','没有可识别的媒体或说明文件'):
+      t('Nothing matches these filters','当前筛选下没有结果')));
+    if (!none) empty.append(action('quiet',t('Show all cases','显示全部结果'),clearFilters));
+    else empty.append(make('p','',t('Open the ZIP inventory to check read errors and other files.','展开压缩包清单，检查读取错误和其他类型的文件。')));
+    list.append(empty);
+  }
+  const pages=Math.ceil(rows.length/PAGE);
+  get('paging').hidden=pages<=1;
+  get('previous').disabled=state.page===0;
+  get('next').disabled=state.page>=pages-1;
+  set('position', (state.page+1)+' / '+pages);
+  detail();
+}
+
+function side(row,key) {
+  const entries=row[key];
+  const node=make('div','stop '+key);
+  const title=make('div','stopTitle');
+  title.append(span('dot'),span('',key==='media'?t('Photo or video','照片或视频'):t('JSON candidate','配套 JSON 候选')));
+  if(entries.length) title.append(chip(entries,key));
+  node.append(title);
+  if(!entries.length) node.append(make('p','absent',t('No name match in this series','这个系列中未匹配到名称')));
+  const max=40;
+  for(const [i,e] of entries.slice(0,max).entries()){
+    const p=byId.get(e.part);
+    const block=make('div','where');
+    if(entries.length>1)block.append(mono(e.part+' · '+(i+1),'badge'));
+    block.append(fullPath(p.name),span('component',shortName(e.path)));
+    node.append(block);
+  }
+  if(entries.length>max)node.append(make('p','absent',t('More entries in the private export.','其余条目可查看详细清单。')));
+  return node;
+}
+
+function detail() {
+  const row=state.selectedRow, panel=get('focus');
+  panel.replaceChildren();
+  panel.hidden=!row;
+  if(!row)return;
+  const top=make('div','trace');
+  top.append(span('',row.sid+'  /  '+label(row.status)));
+  const back=action('back',t('↑ Results','↑ 返回列表'),()=>{
+    const active=get('rows').querySelector('[aria-pressed=true]');
+    active?.focus({preventScroll:true});
+    active?.scrollIntoView({block:'center'});
+  });
+  top.append(back);
+  const name=make('h2','',shortName(row.target));
+  name.dir='auto';
+  const f=folder(row.target);
+  const guide=make('div','rail');
+  guide.append(side(row,'media'),side(row,'json'));
+  const messages={
+    split:['Keep both ZIPs with this series. The media and its JSON candidate are in different parts.',
+      '请保留这一系列里的两个压缩包。媒体和配套 JSON 候选分别在不同的包里。'],
+    local:['The two names are in the same ZIP. Inspect their contents before importing.',
+      '两个名称都在同一个压缩包里。导入前请检查实际内容。'],
+    loose:['The title above is the expected media name. Check other parts in this series or look for renamed files.',
+      '上方显示的是推算出的媒体文件名。请补选同一系列的其他包，或检查照片是否改过名。'],
+    missing:['Try the remaining parts in this series. Some exports use a different JSON naming scheme.',
+      '可补选同一系列的其他包。也可能是导出时采用了其他 JSON 命名方式。'],
+    review:['Several names fit. Keep every candidate and inspect the JSON titles. No automatic choice was made.',
+      '多个文件符合规则。请全部保留，再核对 JSON 内的标题。这里没有自动选定。']
+  };
+  panel.append(top,name,fullPath(f || '/'));
+  if (f && f.length <= 248) {
+    panel.append(action('album',t('List ZIPs for this folder →','查看这个目录用到的包 →'),()=>{
+      get('series').value=row.sid;
+      get('find').value='='+f+'/';
+      state.view='all';
+      filter();
+      get('needed').open=true;
+      get('keep').focus({preventScroll:true});
+      get('work').scrollIntoView({block:'start'});
+    }));
+  }
+  panel.append(guide,make('p','outcome',t(...messages[row.status])));
+  if(row.overlap) {
+    const note=make('aside','collision');
+    note.append(make('strong','',t('Path overlap','路径重叠')),make('p','',t(
+      'A media or JSON path repeats in your selection. These can be different files. Keep ZIPs in separate folders.',
+      '已选文件中有重复的媒体或 JSON 路径。内容可能不同，请分别解压到独立文件夹。')));
+    const checked = new Set(), matches = new Set();
+    const others = new Set(), seen = new Set();
+    for(const entry of [...row.media,...row.json])checked.add(entry);
+    for(const entry of checked){
+      const group=related.get(fold(entry.path));
+      if(!group || seen.has(group))continue;
+      seen.add(group);
+      for(const other of group){
+        matches.add(other.part);
+        if(!checked.has(other))others.add(other.part);
+      }
+    }
+    const ids=[...matches];
+    note.append(mono(ids.slice(0,8).join(' / ')+(ids.length>8?' +'+(ids.length-8):''),'affected'));
+    if(others.size && row.target.length<=250) {
+      note.append(action('compare',t('Compare paths →','对照重名路径 →'),()=>{
+        get('series').value='';
+        get('find').value=row.target;
+        state.view='overlap';
+        filter();
+        get('work').focus({preventScroll:true});
+        get('work').scrollIntoView({block:'start'});
+      }));
+    }
+    panel.append(note);
+  }
+}
+
+function clearFilters() {
+  get('find').value='';
+  get('series').value='';
+  state.view='all';
+  filter();
+}
+
+function exportData(paths) {
+  if (timer) filter(true);
+  const json=plan(state.report,state.selected,paths);
+  const link=make('a');
+  const body=new Blob([JSON.stringify(json,null,2)+'\n'],{type:'application/json'});
+  const url=URL.createObjectURL(body);
+  link.href=url;
+  link.download=(state.demo?'sample-':'')+(paths?'private-takeout-paths.json':'takeout-counts.json');
+  document.body.append(link);
+  link.click();
+  link.remove();
+  get('save').open=false;
+  get('saveLabel').focus();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+
+function setBusy(on) {
+  get('progress').hidden=!on;
+  get('pick').disabled=on;
+  get('reset').disabled=on;
+  get('save').open=false;
+  document.querySelector('main').classList.toggle('busy',on);
+  for (const area of document.querySelectorAll('.desk,.tools,.filters,.needed')) area.inert=on;
+}
+function fail(message) {
+  set('notice',message+' '+t('The previous results are still shown.','下方保留的是此前结果。'));
+  get('notice').hidden=false;
+}
+async function choose(list) {
+  const files=Array.from(list);
+  if(!files.length||!get('progress').hidden)return;
+  if(files.length>LIMITS.archives||files.some(f=>!/\.zip$/i.test(f.name))) {
+    fail(t('Choose 1–400 ZIP files only.','请一次选择 1 至 400 个 ZIP 文件。'));
+    return;
+  }
+  const id=++session;
+  setBusy(true);
+  get('notice').hidden=true;
+  get('meter').max=files.length;
+  const paint=()=>new Promise(resolve=>setTimeout(resolve,0));
+  try {
+    const list=await scanParts(files.map(file=>({
+      name:file.name,
+      directory:room=>readDirectory(fromBlob(file),room)
+    })),async index=>{
+      if(session!==id)throw Error('cancel');
+      get('meter').value=index;
+      set('working',t('Reading ZIP ','正在读取 ')+(index+1)+' / '+files.length);
+      await paint();
+      if(session!==id)throw Error('cancel');
+    });
+    if(session!==id)return;
+    get('meter').value=files.length;
+    set('working',t('Matching filenames…','正在核对文件名…'));
+    await paint();
+    if(session!==id)return;
+    loadData(list,false);
+    if(list.every(x=>x.error))get('inventory').open=true;
+    get('inventory').scrollIntoView({block:'nearest'});
+  } catch {
+    if(session===id)fail(t('Unable to finish this selection. Try fewer ZIPs.','这批文件未能处理完，请减少包数后再试。'));
+  } finally {
+    if(session===id)setBusy(false);
+  }
+}
+
+get('files').onchange=event=>{
+  const files=Array.from(event.target.files || []);
+  event.target.value='';
+  choose(files);
+};
+get('pick').onclick=()=>get('files').click();
+get('cancel').onclick=()=>{
+  session++;
+  setBusy(false);
+  get('pick').focus();
+};
+get('reset').onclick=()=>{
+  get('notice').hidden=true;
+  loadData(sampleParts(),true);
+};
+for(const kind of ['dragover','drop']) document.addEventListener(kind,event=>{
+  if(!event.dataTransfer?.types.includes('Files'))return;
+  event.preventDefault();
+  get('drop').classList.toggle('overFile',kind==='dragover');
+  if(kind==='drop')choose(event.dataTransfer.files);
+});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)get('drop').classList.remove('overFile')});
+get('find').oninput=()=>{
+  clearTimeout(timer);
+  timer=setTimeout(()=>{timer=0;filter()},130);
+};
+get('series').onchange=()=>filter();
+function shift(delta){
+  state.page+=delta;
+  state.selectedRow=state.selected.rows[state.page*PAGE];
+  table();
+  const active=get('rows').querySelector('[aria-pressed=true]');
+  active?.focus({preventScroll:true});
+  active?.scrollIntoView({block:'center'});
+}
+get('next').onclick=()=>shift(1);
+get('previous').onclick=()=>shift(-1);
+get('counts').onclick=()=>exportData(false);
+get('private').onclick=()=>exportData(true);
+document.addEventListener('click',event=>{
+  if(!get('save').contains(event.target))get('save').open=false;
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&get('save').open) {
+    get('save').open=false;
+    get('saveLabel').focus();
+  }
+});
+function refreshLanguage(){
+  zh=parseLang();
+  const sid=get('series').value;
+  copyText(); inventory(sid); filter(true);
+}
+get('skip').onclick=e=>{
+  e.preventDefault();
+  get('work').focus();
+  get('work').scrollIntoView({ block:'start' });
+};
+get('lang').onclick=()=>{
+  window.location.hash=t('zh','en');
+  if(zh!==parseLang())refreshLanguage();
+};
+window.addEventListener('hashchange',()=>{if(zh!==parseLang())refreshLanguage()});
+copyText();
+loadData(sampleParts(),true);
+})();
+</script>
+</body>
+</html>
